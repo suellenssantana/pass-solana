@@ -43,10 +43,11 @@ The current implementation uses USDC as the settlement rail. It does **not** min
 - `GET /api/passes`, `POST /api/passes/:id/qr`
 - `POST /api/check-in`
 - `GET/POST /api/organizer/events`
+- `GET /api/checkout/status`, `GET/POST /api/jobs/expire-orders`
 
 ## Required next architecture increments
 - Anchor program or an audited Solana asset standard for on-chain ticket issuance, transfer rules and redemption.
-- Background worker for reservation expiry and payment reconciliation.
+- Payment reconciliation worker and monitoring for scheduled reservation expiry.
 - Per-organizer and per-staff identities with RBAC (replace shared MVP API keys).
 - Rate limits for OTP, wallet challenges, checkout and scanning.
 - Camera-based scanner and offline/poor-network strategy.
