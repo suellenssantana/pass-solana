@@ -1,0 +1,14 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import QRCode from "qrcode";
+import { ArrowLeft, Ticket } from "lucide-react";
+type PassItem={id:string;publicId:string;status:string;event:{title:string;city:string;country:string;startsAt:string;imageUrl:string;venue:string|null}};
+export default function MyPassesPage(){
+ const {publicKey,connected}=useWallet(); const [passes,setPasses]=useState<PassItem[]>([]),[qr,setQr]=useState<Record<string,string>>({}),[error,setError]=useState("");
+ useEffect(()=>{if(!publicKey)return;fetch("/api/passes?wallet="+publicKey.toBase58()).then(r=>r.json()).then(d=>setPasses(d.passes||[])).catch(()=>setError("Could not load your passes."));},[publicKey]);
+ async function showQr(passId:string){if(!publicKey)return;try{const r=await fetch(`/api/passes/${passId}/qr`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({wallet:publicKey.toBase58()})});const d=await r.json();if(!r.ok)throw new Error(d.error);setQr(v=>({...v,[passId]:await QRCode.toDataURL(d.token,{width:280,margin:2})}));}catch(e){setError(e instanceof Error?e.message:"Could not generate QR");}}
+ return <main className="workspace"><header><Link href="/" className="wordmark"><span className="brand-mark"><Ticket size={18}/></span>pass<span className="lime">.</span></Link><WalletMultiButton className="wallet-connect"/></header><section className="workspace-content"><Link href="/" className="back-link"><ArrowLeft size={14}/> Back to explore</Link><div className="eyebrow">YOUR EXPERIENCES</div><h1>My <em>Passes.</em></h1><p className="workspace-lead">Your tickets, ready when you are. QR codes refresh and expire after 45 seconds.</p>{!connected&&<div className="empty-panel">Connect the wallet you used at checkout to view your passes.</div>}{error&&<p className="notice">{error}</p>}<div className="pass-list">{passes.map(p=><article className="pass-item" key={p.id}><img src={p.event.imageUrl} alt=""/><div className="pass-info"><small>{new Date(p.event.startsAt).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"})}</small><h2>{p.event.title}</h2><p>{p.event.city}, {p.event.country} · {p.event.venue||"Venue details soon"}</p><span className={"status "+p.status.toLowerCase()}>{p.status.replace("_"," ")}</span>{p.status==="ACTIVE"&&<button className="button-primary" onClick={()=>showQr(p.id)}>Generate entry QR</button>}{qr[p.id]&&<div className="qr-display"><img src={qr[p.id]} alt="Short-lived entry QR code"/><small>Refresh before entry if it expires.</small></div>}</div></article>)}</div>{connected&&passes.length===0&&<div className="empty-panel">No passes found for this wallet yet.</div>}</section></main>
+}
