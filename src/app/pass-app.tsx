@@ -21,6 +21,19 @@ export function PassApp() {
     if (rail === "STRIPE" && !email.includes("@")) { setNotice("Enter a valid email for card checkout."); return; }
     setBusy(true); setNotice("");
     try {
+      if (rail === "SOLANA_USDC") {
+        if (!publicKey || !signMessage) throw new Error("Your wallet does not support message signing");
+        const sessionResponse = await fetch("/api/auth/session");
+        const session = await sessionResponse.json();
+        if (!session.authenticated) {
+          const challengeResponse = await fetch("/api/auth/challenge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) });
+          const challenge = await challengeResponse.json(); if (!challengeResponse.ok) throw new Error(challenge.error || "Could not start wallet sign-in");
+          const signedMessage = await signMessage(new TextEncoder().encode(challenge.message));
+          const signature = btoa(Array.from(signedMessage).map(byte => String.fromCharCode(byte)).join(""));
+          const verified = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ challengeId: challenge.challengeId, wallet: publicKey.toBase58(), signature }) });
+          const verifiedData = await verified.json(); if (!verified.ok) throw new Error(verifiedData.error || "Wallet sign-in failed");
+        }
+      }
       const create = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ eventId: selected.id, quantity, paymentRail: rail, buyerEmail: email || undefined }) });
       const created = await create.json(); if (!create.ok) throw new Error(created.error || "Could not create order");
       if (rail === "STRIPE") {
