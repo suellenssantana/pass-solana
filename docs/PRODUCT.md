@@ -27,7 +27,7 @@ PENDING_ORDER -> PAID -> ACTIVE_PASS -> CHECKED_IN. Orders can expire or be canc
 - Events are loaded from PostgreSQL, not hardcoded in the client.
 - Wallet ownership is proved by a one-time signed challenge.
 - Email identity is verified with an expiring one-time code.
-- No pass is issued before server-verified payment.
+- Paid passes are issued only after server-verified settlement; free passes require an authenticated RSVP and inventory reservation.
 - USDC payment is tied to an order reference and checked against the expected mint, amount and treasury.
 - Fiat payment is accepted only after a verified provider webhook.
 - QR credentials expire quickly and cannot be reused after redemption.
