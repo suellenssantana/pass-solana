@@ -11,7 +11,7 @@ export function PassApp() {
   const [events, setEvents] = useState<EventItem[]>([]), [category, setCategory] = useState("All events"), [query, setQuery] = useState("");
   const [selected, setSelected] = useState<EventItem | null>(null), [quantity, setQuantity] = useState(1), [rail, setRail] = useState<"SOLANA_USDC"|"STRIPE">("SOLANA_USDC"), [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
-  const { publicKey, connected, signTransaction } = useWallet(); const { connection } = useConnection();
+  const { publicKey, connected, signTransaction, signMessage } = useWallet(); const { connection } = useConnection();
   useEffect(() => { fetch("/api/events").then(r => r.json()).then(d => setEvents(d.events || [])).catch(() => setNotice("Could not load events. Check the database connection.")); }, []);
   const filtered = useMemo(() => events.filter(e => (category === "All events" || e.category === category) && [e.title,e.city,e.country,e.category].join(" ").toLowerCase().includes(query.toLowerCase())), [events,category,query]);
   async function checkout() {
@@ -21,7 +21,7 @@ export function PassApp() {
     if (rail === "STRIPE" && !email.includes("@")) { setNotice("Enter a valid email for card checkout."); return; }
     setBusy(true); setNotice("");
     try {
-      const create = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ eventId: selected.id, quantity, paymentRail: rail, buyerWallet: publicKey?.toBase58(), buyerEmail: email || undefined }) });
+      const create = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ eventId: selected.id, quantity, paymentRail: rail, buyerEmail: email || undefined }) });
       const created = await create.json(); if (!create.ok) throw new Error(created.error || "Could not create order");
       if (rail === "STRIPE") {
         const response = await fetch(`/api/orders/${created.order.id}/stripe`, { method: "POST" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Card checkout unavailable");
