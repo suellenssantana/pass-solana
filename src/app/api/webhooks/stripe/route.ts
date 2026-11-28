@@ -9,8 +9,9 @@ export async function POST(request: Request) {
   let event;
   try { event = stripe.webhooks.constructEvent(body, signature, process.env.STRIPE_WEBHOOK_SECRET); }
   catch { return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 }); }
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
+    if (session.payment_status !== "paid") return NextResponse.json({ received: true });
     const orderId = session.metadata?.orderId;
     if (orderId) {
       await prisma.$transaction(async tx => {
