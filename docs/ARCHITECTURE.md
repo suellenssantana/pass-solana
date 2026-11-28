@@ -34,7 +34,7 @@ The current implementation uses USDC as the settlement rail. It does **not** min
 4. The webhook is idempotent against the order state and creates the pass records only after a successful checkout event.
 
 ## Current API surface
-- `GET /api/events`
+- `GET /api/events`, `POST /api/events/:id/rsvp`
 - `POST /api/auth/challenge`, `POST /api/auth/verify`, `GET /api/auth/session`, `POST /api/auth/logout`
 - `POST /api/auth/email/challenge`, `POST /api/auth/email/verify`
 - `POST /api/orders`
