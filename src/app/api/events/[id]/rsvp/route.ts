@@ -4,7 +4,7 @@ import { readSession } from "@/lib/session";
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params, session = readSession(request);
   if (!session) return NextResponse.json({ error: "Sign in before claiming a free pass" }, { status: 401 });
-  const event = await prisma.event.findFirst({ where: { id, status: "PUBLISHED", priceMinor: 0 } });
+  const event = await prisma.event.findFirst({ where: { id, status: "PUBLISHED", priceMinor: 0, startsAt: { gt: new Date() } } });
   if (!event) return NextResponse.json({ error: "Free RSVP is not available for this event" }, { status: 404 });
   try {
     const order = await prisma.$transaction(async tx => {
