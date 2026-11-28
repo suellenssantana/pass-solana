@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const order = await prisma.$transaction(async tx => {
       const reserved = await tx.event.updateMany({ where: { id: event.id, status: "PUBLISHED", sold: event.sold, reserved: { lte: event.capacity - event.sold - input.quantity } }, data: { reserved: { increment: input.quantity } } });
       if (reserved.count !== 1) throw new Error("SOLD_OUT");
-      return tx.order.create({ data: { eventId: event.id, quantity: input.quantity, unitPriceMinor: event.priceMinor, totalMinor, currency: event.currency, paymentRail: input.paymentRail, buyerWallet: session?.wallet, userId: session?.userId, buyerEmail: session?.email, expiresAt: new Date(Date.now() + 30 * 60 * 1000) }, select: { id: true, reference: true, totalMinor: true, currency: true, expiresAt: true, paymentRail: true } });
+      return tx.order.create({ data: { eventId: event.id, quantity: input.quantity, unitPriceMinor: event.priceMinor, totalMinor, currency: event.currency, paymentRail: input.paymentRail, buyerWallet: session?.wallet, userId: session?.userId, buyerEmail: session?.email, expiresAt: new Date(Date.now() + 60 * 60 * 1000) }, select: { id: true, reference: true, totalMinor: true, currency: true, expiresAt: true, paymentRail: true } });
     }, { isolationLevel: "Serializable" });
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {
