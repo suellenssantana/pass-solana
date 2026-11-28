@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   const input = parsed.data;
   const session = readSession(request);
   if (input.paymentRail === "SOLANA_USDC" && !session) return NextResponse.json({ error: "Sign in with your Solana wallet before checkout" }, { status: 401 });
-  const event = await prisma.event.findFirst({ where: { id: input.eventId, status: "PUBLISHED" } });
+  const event = await prisma.event.findFirst({ where: { id: input.eventId, status: "PUBLISHED", startsAt: { gt: new Date() } } });
   if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
   if (input.paymentRail === "SOLANA_USDC" && !session?.wallet) return NextResponse.json({ error: "Connect a Solana wallet first" }, { status: 400 });
   if (input.paymentRail === "STRIPE" && !session?.email) return NextResponse.json({ error: "Sign in with your email before card checkout" }, { status: 401 });
