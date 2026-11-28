@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus { PENDING PAID EXPIRED CANCELLED REFUNDED }
+enum PaymentRail { SOLANA_USDC STRIPE }
+enum PassStatus { ACTIVE CHECKED_IN VOID TRANSFERRED }
+enum EventStatus { DRAFT PUBLISHED CANCELLED }
+
+model User {
+  id          String   @id @default(cuid())
+  email       String?  @unique
+  displayName String?
+  createdAt   DateTime @default(now())
+  wallets     Wallet[]
+  orders      Order[]
+  passes      Pass[]
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  address   String   @unique
+  userId    String
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Organizer {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  email       String
+  createdAt   DateTime @default(now())
+  events      Event[]
+}
+
+model Event {
+  id             String      @id @default(cuid())
+  slug           String      @unique
+  title          String
+  description    String
+  category       String
+  city           String
+  country        String
+  venue          String?
+  startsAt       DateTime
+  imageUrl       String
+  currency       String      @default("USDC")
+  priceMinor     Int
+  capacity       Int
+  sold           Int         @default(0)
+  status         EventStatus @default(PUBLISHED)
+  organizerId    String
+  createdAt      DateTime    @default(now())
+  organizer      Organizer   @relation(fields: [organizerId], references: [id])
+  orders         Order[]
+  passes         Pass[]
+  @@index([status, startsAt])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  reference       String      @unique @default(cuid())
+  status          OrderStatus @default(PENDING)
+  paymentRail     PaymentRail
+  quantity        Int
+  unitPriceMinor  Int
+  totalMinor      Int
+  currency        String      @default("USDC")
+  buyerEmail      String?
+  buyerWallet     String?
+  paymentSignature String?    @unique
+  stripeSessionId String?     @unique
+  expiresAt       DateTime
+  paidAt          DateTime?
+  createdAt       DateTime    @default(now())
+  eventId         String
+  userId          String?
+  event           Event       @relation(fields: [eventId], references: [id])
+  user            User?       @relation(fields: [userId], references: [id])
+  payment         Payment?
+  passes          Pass[]
+  @@index([status, expiresAt])
+}
+
+model Payment {
+  id                String      @id @default(cuid())
+  orderId           String      @unique
+  rail              PaymentRail
+  amountMinor       Int
+  currency          String
+  providerReference String?     @unique
+  verifiedAt        DateTime?
+  rawStatus         String?
+  createdAt         DateTime    @default(now())
+  order             Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Pass {
+  id             String     @id @default(cuid())
+  publicId       String     @unique @default(cuid())
+  status         PassStatus @default(ACTIVE)
+  ownerWallet    String?
+  qrNonceHash    String?
+  qrExpiresAt    DateTime?
+  checkedInAt    DateTime?
+  chainSignature String?
+  createdAt      DateTime   @default(now())
+  orderId        String
+  eventId        String
+  userId         String?
+  order          Order      @relation(fields: [orderId], references: [id])
+  event          Event      @relation(fields: [eventId], references: [id])
+  user           User?      @relation(fields: [userId], references: [id])
+  @@index([eventId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actor      String
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  @@index([entityType, entityId, createdAt])
+}
