@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (orderId) {
       await prisma.$transaction(async tx => {
         const order = await tx.order.findUnique({ where: { id: orderId } });
-        if (!order || order.status === "PAID") return;
+        if (!order || order.paymentRail !== "STRIPE" || order.status === "PAID") return;
         const changed = await tx.order.updateMany({ where: { id: orderId, status: "PENDING" }, data: { status: "PAID", paidAt: new Date(), stripeSessionId: session.id } });
         if (!changed.count) return;
         await tx.event.update({ where: { id: order.eventId }, data: { reserved: { decrement: order.quantity }, sold: { increment: order.quantity } } });
