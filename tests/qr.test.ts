@@ -14,7 +14,8 @@ test("signed QR token verifies before expiry", () => {
 
 test("tampered QR token is rejected", () => {
   const issued = createQrToken("pass_123", secret, 45);
-  const tampered = issued.token.slice(0, -1) + (issued.token.endsWith("a") ? "b" : "a");
+  const [payload, signature] = issued.token.split(".");
+  const tampered = (payload.startsWith("A") ? "B" : "A") + payload.slice(1) + "." + signature;
   assert.equal(verifyQrToken(tampered, secret), null);
 });
 
