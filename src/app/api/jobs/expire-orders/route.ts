@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-export async function POST(request: NextRequest) {
+async function expire(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const expired = await prisma.order.findMany({ where: { status: "PENDING", expiresAt: { lt: new Date() } }, select: { id: true, eventId: true, quantity: true }, take: 100 });
@@ -17,3 +17,5 @@ export async function POST(request: NextRequest) {
   }
   return NextResponse.json({ expired: count });
 }
+export async function GET(request: NextRequest) { return expire(request); }
+export async function POST(request: NextRequest) { return expire(request); }
