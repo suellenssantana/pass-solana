@@ -7,7 +7,6 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -26,7 +25,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "stripe": "^18.5.0",
-    "zod": "^4.1.12"
+    "zod": "^4.1.12",
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
@@ -35,9 +35,13 @@
     "@types/react-dom": "^19.1.7",
     "prisma": "^6.19.0",
     "tsx": "^4.19.4",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "@types/tweetnacl": "^1.0.5"
   },
   "engines": {
     "node": ">=20"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   }
 }
