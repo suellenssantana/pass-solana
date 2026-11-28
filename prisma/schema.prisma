@@ -16,6 +16,7 @@ enum OrderStatus {
 }
 
 enum PaymentRail {
+  FREE
   SOLANA_USDC
   STRIPE
 }
