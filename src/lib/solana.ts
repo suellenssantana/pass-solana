@@ -15,7 +15,7 @@ export async function buildUsdcTransfer(walletAddress: string, treasuryAddress: 
   return { transaction, lastValidBlockHeight };
 }
 export async function verifyUsdcPayment(signature: string, wallet: string, treasury: string, mint: string, expectedMinor: number, orderReference: string) {
-  const tx = await connection.getParsedTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+  const tx = await connection.getParsedTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
   if (!tx || tx.meta?.err) return false;
   const owner = new PublicKey(wallet).toBase58(), treasuryKey = new PublicKey(treasury).toBase58(), mintKey = new PublicKey(mint).toBase58();
   const instructions = tx.transaction.message.instructions as any[];
