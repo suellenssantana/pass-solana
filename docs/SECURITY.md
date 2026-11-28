@@ -16,7 +16,7 @@
 ## Known gaps before production
 - No rate limiting or abuse detection on OTP, wallet challenge, checkout or check-in endpoints.
 - Organizer and scanner access use shared API keys; implement individual staff accounts, RBAC, key rotation and scoped event permissions.
-- No background worker yet releases expired reservations or reconciles delayed/failed payments.
+- Reservation expiry endpoint and Vercel Cron schedule are present; configure `CRON_SECRET` and monitor execution. Payment reconciliation for delayed/failed payments is still missing.
 - No on-chain ticket mint/transfer/redemption program yet; current passes are database records.
 - No independent smart-contract review, penetration test, dependency audit or formal threat model.
 - Email OTP requires Resend configuration; add attempt limits, resend cooldowns and abuse monitoring.
