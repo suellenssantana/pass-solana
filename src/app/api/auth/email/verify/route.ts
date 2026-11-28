@@ -11,8 +11,12 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const challenge = await prisma.emailChallenge.findFirst({ where: { email, consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
   if (!challenge) return NextResponse.json({ error: "Code expired. Request a new one." }, { status: 410 });
+  if (challenge.attempts >= 5) return NextResponse.json({ error: "Too many attempts. Request a new code." }, { status: 429 });
   const expected = Buffer.from(challenge.codeHash, "hex"), actual = digest(parsed.data.code);
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return NextResponse.json({ error: "Incorrect sign-in code" }, { status: 401 });
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    await prisma.emailChallenge.updateMany({ where: { id: challenge.id, attempts: { lt: 5 }, consumedAt: null }, data: { attempts: { increment: 1 } } });
+    return NextResponse.json({ error: "Incorrect sign-in code" }, { status: 401 });
+  }
   const user = await prisma.$transaction(async tx => {
     const consumed = await tx.emailChallenge.updateMany({ where: { id: challenge.id, consumedAt: null, expiresAt: { gt: new Date() } }, data: { consumedAt: new Date() } });
     if (!consumed.count) return null;
