@@ -169,6 +169,7 @@ model EmailChallenge {
   id         String   @id @default(cuid())
   email      String
   codeHash   String
+  attempts   Int      @default(0)
   expiresAt  DateTime
   consumedAt DateTime?
   createdAt  DateTime @default(now())
