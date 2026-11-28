@@ -1,38 +1,39 @@
 # Pass — Product Definition
 
 ## Vision
-A global event discovery and ticketing platform where access is represented by verifiable digital passes on Solana. Reduce counterfeit tickets and payment friction while giving organizers control and attendees portable proof of access.
+A global event discovery and ticketing platform where one digital pass connects discovery, purchase, ownership, transfer and entry verification. Reduce counterfeit tickets and payment friction while giving organizers control and attendees a portable record of experiences.
 
 ## Audiences
-- Attendees: discover events worldwide, pay with crypto or familiar payment rails, hold and transfer tickets, prove access at entry.
-- Organizers: publish events, configure ticket tiers and supply, manage transfers, validate entry and inspect attendance.
-- Gate staff: scan short-lived QR credentials and redeem a ticket exactly once.
+- **Attendees:** discover events worldwide, pay with crypto or familiar payment rails, hold and transfer tickets, prove access at entry.
+- **Organizers:** publish events, configure ticket tiers and supply, manage transfers, validate entry and inspect attendance.
+- **Gate staff:** scan short-lived credentials and redeem a ticket exactly once.
 
 ## Decisions
 - Global-first; locale-aware dates, currencies and language.
 - Payments BOTH: stablecoin/wallet and fiat/card checkout.
-- Identity BOTH: wallet-native and optional email/social identity.
+- Identity BOTH: wallet-native and optional email identity.
 - Visual BOTH: consumer discovery plus utility-first organizer/check-in tools.
 - Non-custodial by default; never request seed phrases or store private keys.
 
 ## Core journeys
-Attendee: browse -> event detail -> tier/quantity -> wallet or email auth -> checkout -> verified payment -> pass issuance -> pass library -> QR check-in -> permitted transfer.
-Organizer: authenticate -> profile -> create event -> configure tiers, supply, price, currency and transfer/refund rules -> publish -> sales -> staff check-in -> analytics/payout reconciliation.
+Attendee: discover -> event details -> quantity -> wallet or email sign-in -> checkout -> server-verified payment -> pass library -> rotating QR -> check-in.
+Organizer: authenticate -> create event -> configure supply, price and rules -> publish -> monitor sales -> staff check-in.
 Gate staff: authorized session -> scan rotating/signed QR -> verify signature, event, ticket status and time window -> atomic redemption -> clear success/denial.
 
-## Lifecycle
-DRAFT -> ACTIVE -> SOLD -> CHECKED_IN, with CANCELLED, REFUNDED, TRANSFER_PENDING and TRANSFERRED where allowed. Inventory reservations expire. Payment webhooks are idempotent. Issue only after verified settlement. Redeem once.
+## Ticket lifecycle
+PENDING_ORDER -> PAID -> ACTIVE_PASS -> CHECKED_IN. Orders can expire or be cancelled; passes can later support VOID, TRANSFER_PENDING and TRANSFERRED states. Inventory reservations must be released on expiry.
 
-## Payments
-Solana: USDC preferred; quote expiry; verify finalized transaction, expected cluster, exact mint, destination, amount and reference. Never trust client-supplied status.
-Fiat: hosted checkout through provider adapter; verify signed webhooks, idempotency and settlement before issuance. Provider secrets remain server-side.
+## MVP acceptance criteria
+- Events are loaded from PostgreSQL, not hardcoded in the client.
+- Wallet ownership is proved by a one-time signed challenge.
+- Email identity is verified with an expiring one-time code.
+- No pass is issued before server-verified payment.
+- USDC payment is tied to an order reference and checked against the expected mint, amount and treasury.
+- Fiat payment is accepted only after a verified provider webhook.
+- QR credentials expire quickly and cannot be reused after redemption.
+- Concurrent check-in attempts have one winner.
+- Organizer publishing and staff check-in require server-side authorization.
+- Demo configuration is visibly separate from mainnet/production use.
 
-## Identity
-Wallet signature challenge and optional email/social identity backed by an auth provider. Link identities only with explicit proof of wallet control. Minimize personal data.
-
-## Acceptance criteria
-- No ticket issued before server-verified payment.
-- No duplicate check-in, including concurrent scans.
-- Every mutation authenticated, authorized, validated and rate-limited.
-- Payment/webhook handling idempotent.
-- Demo mode visibly labeled and never confused with production.
+## Out of scope for this implementation
+On-chain ticket asset minting, transfers, refunds, secondary marketplace, loyalty/rewards, camera scanner and advanced organizer analytics. These are explicit next milestones, not implied as completed.
