@@ -48,7 +48,7 @@ export function PassApp() {
         if (!publicKey || !signMessage) throw new Error("Your wallet does not support message signing");
         const sessionResponse = await fetch("/api/auth/session");
         const session = await sessionResponse.json();
-        if (!session.authenticated) {
+        if (!session.authenticated || session.wallet !== publicKey.toBase58()) {
           const challengeResponse = await fetch("/api/auth/challenge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) });
           const challenge = await challengeResponse.json(); if (!challengeResponse.ok) throw new Error(challenge.error || "Could not start wallet sign-in");
           const signedMessage = await signMessage(new TextEncoder().encode(challenge.message));
