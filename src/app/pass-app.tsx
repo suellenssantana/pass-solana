@@ -69,7 +69,7 @@ export function PassApp() {
       const bytes = Uint8Array.from(atob(txData.transaction), c => c.charCodeAt(0));
       const transaction = Transaction.from(bytes); const signed = await signTransaction(transaction);
       const signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false, preflightCommitment: "confirmed" });
-      await connection.confirmTransaction({ signature, blockhash: transaction.recentBlockhash!, lastValidBlockHeight: txData.lastValidBlockHeight }, "confirmed");
+      await connection.confirmTransaction({ signature, blockhash: transaction.recentBlockhash!, lastValidBlockHeight: txData.lastValidBlockHeight }, "finalized");
       const confirmation = await fetch(`/api/orders/${created.order.id}/confirm`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ signature, wallet: publicKey.toBase58() }) });
       const confirmed = await confirmation.json(); if (!confirmation.ok) throw new Error(confirmed.error || "Payment confirmation failed");
       window.location.assign("/my-passes?paid=1");
