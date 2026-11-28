@@ -3,9 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { verifyQrToken } from "@/lib/qr";
 export async function POST(request: NextRequest) {
   const key = request.headers.get("x-checkin-key"), expectedKey = process.env.CHECKIN_API_KEY;
-  if (!expectedKey || key !== expectedKey) return NextResponse.json({ error: "Unauthorized scanner" }, { status: 401 });
-  const { token, eventId } = await request.json().catch(() => ({}));
-  if (typeof token !== "string") return NextResponse.json({ error: "QR token required" }, { status: 400 });
+  if (!expectedKey || expectedKey.length < 32 || key !== expectedKey) return NextResponse.json({ error: "Unauthorized scanner" }, { status: 401 });
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid scan payload" }, { status: 400 });
+  const { token, eventId } = body as { token?: unknown; eventId?: unknown };
+  if (typeof token !== "string" || token.length > 2048 || (eventId !== undefined && typeof eventId !== "string")) return NextResponse.json({ error: "QR token required" }, { status: 400 });
   const secret = process.env.PASS_QR_SECRET;
   if (!secret) return NextResponse.json({ error: "QR verification is not configured" }, { status: 503 });
   const payload = verifyQrToken(token, secret);

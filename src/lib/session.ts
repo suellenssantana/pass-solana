@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 const COOKIE = "pass_session";
-type Session = { userId: string; wallet: string; exp: number };
+type Session = { userId: string; wallet?: string; email?: string; exp: number };
 function secret() { const value = process.env.SESSION_SECRET; if (!value || value.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters"); return value; }
 function sign(payload: string) { return createHmac("sha256", secret()).update(payload).digest("base64url"); }
 export function createSessionToken(session: Session) { const payload = Buffer.from(JSON.stringify(session)).toString("base64url"); return payload + "." + sign(payload); }

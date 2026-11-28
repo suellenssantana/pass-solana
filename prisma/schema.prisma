@@ -16,6 +16,7 @@ enum OrderStatus {
 }
 
 enum PaymentRail {
+  FREE
   SOLANA_USDC
   STRIPE
 }
@@ -162,4 +163,15 @@ model WalletChallenge {
   consumedAt DateTime?
   createdAt DateTime @default(now())
   @@index([address, expiresAt])
+}
+
+model EmailChallenge {
+  id         String   @id @default(cuid())
+  email      String
+  codeHash   String
+  attempts   Int      @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  @@index([email, expiresAt])
 }

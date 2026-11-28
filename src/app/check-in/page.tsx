@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ScanLine, Ticket } from "lucide-react";
+import "../workspace.css";
 export default function CheckInPage(){
  const [token,setToken]=useState(""),[key,setKey]=useState(""),[eventId,setEventId]=useState(""),[result,setResult]=useState(""),[busy,setBusy]=useState(false);
  async function verify(){setBusy(true);setResult("");try{const r=await fetch("/api/check-in",{method:"POST",headers:{"content-type":"application/json","x-checkin-key":key},body:JSON.stringify({token,eventId:eventId||undefined})});const d=await r.json();setResult(r.ok?"✓ Valid entry · "+d.event:(d.error||"Entry rejected"));}catch{setResult("Could not reach the check-in service.");}finally{setBusy(false);}}

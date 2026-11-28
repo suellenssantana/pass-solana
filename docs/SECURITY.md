@@ -1,16 +1,27 @@
-# Security baseline
+# Security baseline and current limitations
 
-- Never request, transmit, log or store seed phrases or private keys.
-- Verify wallet ownership with a one-time nonce challenge.
-- Validate every request and authorize organizer/event/staff scope server-side.
-- Verify Solana signature, finalized commitment, cluster, USDC mint, destination, amount, reference and freshness.
-- Verify fiat webhook signatures against raw body; enforce idempotency and replay protection.
-- Issue only after confirmed payment; reserve inventory transactionally and expire abandoned reservations.
-- Enforce unique redemption in database and program; concurrent scans must have one winner.
-- Use short-lived signed QR payloads; rotate them and never expose reusable ticket secrets.
-- Keep secrets in a secret manager; never commit .env files.
-- Audit privileged actions; redact personal and payment data.
-- Rate-limit auth, checkout, scan and recovery endpoints.
-- Before mainnet: independent smart-contract review, dependency audit and incident response plan.
+## Implemented controls
+- No seed phrase or private key is requested or stored.
+- Wallet ownership is established by a one-time challenge signed by the wallet.
+- Email sign-in uses expiring one-time codes; codes are stored as keyed hashes.
+- Sessions use an HMAC-signed, HTTP-only, SameSite cookie.
+- API inputs are schema-validated.
+- Solana payment is checked server-side for successful execution, token mint, amount, authority, treasury destination ownership and unique order memo.
+- Stripe webhook signatures are verified against the raw request body.
+- Inventory is reserved transactionally.
+- QR credentials are HMAC-signed, nonce-backed and short-lived; only the nonce hash is stored.
+- Check-in uses a conditional atomic update so a pass can be redeemed only once.
+- Audit records are written for event creation, payment and redemption.
 
-This is a baseline, not a security audit or guarantee.
+## Known gaps before production
+- No rate limiting or abuse detection on OTP, wallet challenge, checkout or check-in endpoints.
+- Organizer and scanner access use shared API keys; implement individual staff accounts, RBAC, key rotation and scoped event permissions.
+- Reservation expiry endpoint and Vercel Cron schedule are present; configure `CRON_SECRET` and monitor execution. Payment reconciliation for delayed/failed payments is still missing.
+- No on-chain ticket mint/transfer/redemption program yet; current passes are database records.
+- No independent smart-contract review, penetration test, dependency audit or formal threat model.
+- Email OTP requires Resend configuration; add attempt limits, resend cooldowns and abuse monitoring.
+- Review CSRF/origin policy, cookie/session revocation, privacy retention, international data protection and payment/tax obligations.
+- Add idempotency keys and robust retry/reconciliation for every provider and chain operation.
+- Mainnet and real-money use are explicitly out of scope.
+
+This document is not a security audit or a guarantee of safety.
