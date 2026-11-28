@@ -163,3 +163,13 @@ model WalletChallenge {
   createdAt DateTime @default(now())
   @@index([address, expiresAt])
 }
+
+model EmailChallenge {
+  id         String   @id @default(cuid())
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  @@index([email, expiresAt])
+}
