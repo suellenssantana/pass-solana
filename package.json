@@ -26,7 +26,8 @@
     "react-dom": "^19.1.0",
     "stripe": "^18.5.0",
     "zod": "^4.1.12",
-    "tweetnacl": "^1.0.3"
+    "tweetnacl": "^1.0.3",
+    "resend": "^6.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
