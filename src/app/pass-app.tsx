@@ -18,7 +18,28 @@ export function PassApp() {
   async function verifyEmailCode() { try { const r = await fetch("/api/auth/email/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code: emailCode }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error); setEmailVerified(true); setNotice("Email verified. You can continue to checkout."); } catch(e) { setNotice(e instanceof Error ? e.message : "Email verification failed"); } }
   async function checkout() {
     if (!selected) return;
-    if (selected.priceMinor === 0) { setNotice("Free RSVP is coming in the next release."); return; }
+    if (selected.priceMinor === 0) {
+      if (rail === "SOLANA_USDC" && (!connected || !publicKey || !signMessage)) { setNotice("Connect a wallet that supports message signing to claim this free Pass."); return; }
+      if (rail === "STRIPE" && !emailVerified) { setNotice("Verify your email before claiming this free Pass."); return; }
+      setBusy(true); setNotice("");
+      try {
+        if (rail === "SOLANA_USDC" && publicKey && signMessage) {
+          const current = await (await fetch("/api/auth/session")).json();
+          if (!current.authenticated) {
+            const cResponse = await fetch("/api/auth/challenge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) });
+            const c = await cResponse.json(); if (!cResponse.ok) throw new Error(c.error);
+            const signed = await signMessage(new TextEncoder().encode(c.message));
+            const signature = btoa(Array.from(signed).map(byte => String.fromCharCode(byte)).join(""));
+            const v = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ challengeId: c.challengeId, wallet: publicKey.toBase58(), signature }) });
+            const verified = await v.json(); if (!v.ok) throw new Error(verified.error);
+          }
+        }
+        const r = await fetch(`/api/events/${selected.id}/rsvp`, { method: "POST" }); const d = await r.json(); if (!r.ok) throw new Error(d.error);
+        window.location.assign("/my-passes");
+      } catch (e) { setNotice(e instanceof Error ? e.message : "Could not claim free Pass"); }
+      finally { setBusy(false); }
+      return;
+    }
     if (rail === "SOLANA_USDC" && !connected) { setNotice("Connect a Solana wallet before paying with USDC."); return; }
     if (rail === "STRIPE" && !emailVerified) { setNotice("Verify your email before continuing to card checkout."); return; }
     setBusy(true); setNotice("");
