@@ -17,7 +17,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (session.wallet !== parsed.data.wallet || (order.buyerWallet && order.buyerWallet !== session.wallet)) return NextResponse.json({ error: "Wallet mismatch" }, { status: 403 });
   const treasury = process.env.SOLANA_TREASURY_ADDRESS, mint = process.env.SOLANA_USDC_MINT;
   if (!treasury || !mint) return NextResponse.json({ error: "Solana checkout is not configured" }, { status: 503 });
-  const verified = await verifyUsdcPayment(parsed.data.signature, parsed.data.wallet, treasury, mint, order.totalMinor * 10_000);
+  const verified = await verifyUsdcPayment(parsed.data.signature, parsed.data.wallet, treasury, mint, order.totalMinor * 10_000, order.reference);
   if (!verified) return NextResponse.json({ error: "Payment could not be verified on Solana Devnet" }, { status: 402 });
   try {
     await prisma.$transaction(async tx => {
