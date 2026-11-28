@@ -20,7 +20,7 @@ export async function POST(request: Request) {
         if (!changed.count) return;
         await tx.event.update({ where: { id: order.eventId }, data: { reserved: { decrement: order.quantity }, sold: { increment: order.quantity } } });
         await tx.payment.create({ data: { orderId, rail: "STRIPE", amountMinor: order.totalMinor, currency: order.currency, providerReference: session.id, verifiedAt: new Date(), rawStatus: "paid" } });
-        for (let i = 0; i < order.quantity; i++) await tx.pass.create({ data: { orderId, eventId: order.eventId } });
+        for (let i = 0; i < order.quantity; i++) await tx.pass.create({ data: { orderId, eventId: order.eventId, userId: order.userId } });
         await tx.auditLog.create({ data: { actor: "stripe-webhook", action: "ORDER_PAID", entityType: "Order", entityId: orderId } });
       }, { isolationLevel: "Serializable" });
     }
