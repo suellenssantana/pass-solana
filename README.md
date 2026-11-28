@@ -24,6 +24,8 @@ Read [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md)
 - Pass library with short-lived HMAC-signed QR tokens.
 - Server-side, one-time check-in redemption using an atomic database update.
 - Organizer event publishing endpoint protected by a server-side API key.
+- Free RSVP flow with transactional inventory accounting.
+- Scheduled pending-order expiry endpoint with Vercel Cron configuration.
 - Seed data for demo events.
 
 ## Important scope boundary
@@ -59,7 +61,7 @@ npm run build
 - **QR / sessions:** generate separate random 32+ character values for `SESSION_SECRET` and `PASS_QR_SECRET`.
 - **Organizer / check-in:** configure separate random values for `ORGANIZER_API_KEY` and `CHECKIN_API_KEY`.
 
-All secret keys belong only in the server environment. Never commit `.env`.
+All secret keys belong only in the server environment. Never commit `.env`. Configure `CRON_SECRET` for the scheduled reservation-expiry route (`POST/GET /api/jobs/expire-orders`); Vercel Cron sends the matching bearer authorization when the environment variable is present.
 
 ## Product roadmap
 1. Complete on-chain ticket program and devnet deployment (Anchor or an audited Solana asset standard).
