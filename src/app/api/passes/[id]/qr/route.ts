@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createQrToken } from "@/lib/qr";
+import { readSession } from "@/lib/session";
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const { wallet } = await request.json().catch(() => ({}));
