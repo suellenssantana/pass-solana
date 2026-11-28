@@ -14,14 +14,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (order.buyerWallet && order.buyerWallet !== parsed.data.wallet) return NextResponse.json({ error: "Wallet mismatch" }, { status: 403 });
   const treasury = process.env.SOLANA_TREASURY_ADDRESS, mint = process.env.SOLANA_USDC_MINT;
   if (!treasury || !mint) return NextResponse.json({ error: "Solana checkout is not configured" }, { status: 503 });
-  const verified = await verifyUsdcPayment(parsed.data.signature, parsed.data.wallet, treasury, mint, order.totalMinor);
+  const verified = await verifyUsdcPayment(parsed.data.signature, parsed.data.wallet, treasury, mint, order.totalMinor * 10_000);
   if (!verified) return NextResponse.json({ error: "Payment could not be verified on Solana Devnet" }, { status: 402 });
   try {
     await prisma.$transaction(async tx => {
       const updated = await tx.order.updateMany({ where: { id, status: "PENDING" }, data: { status: "PAID", paidAt: new Date(), buyerWallet: parsed.data.wallet, paymentSignature: parsed.data.signature } });
       if (updated.count === 0) return;
       await tx.event.update({ where: { id: order.eventId }, data: { reserved: { decrement: order.quantity }, sold: { increment: order.quantity } } });
-      await tx.payment.create({ data: { orderId: id, rail: "SOLANA_USDC", amountMinor: order.totalMinor, currency: order.currency, providerReference: parsed.data.signature, verifiedAt: new Date(), rawStatus: "confirmed" } });
+      await tx.payment.create({ data: { orderId: id, rail: "SOLANA_USDC", amountMinor: order.totalMinor, currency: "USD", providerReference: parsed.data.signature, verifiedAt: new Date(), rawStatus: "confirmed" } });
       for (let i = 0; i < order.quantity; i++) await tx.pass.create({ data: { orderId: id, eventId: order.eventId, ownerWallet: parsed.data.wallet } });
       await tx.auditLog.create({ data: { actor: parsed.data.wallet, action: "ORDER_PAID", entityType: "Order", entityId: id, metadata: { signature: parsed.data.signature } } });
     }, { isolationLevel: "Serializable" });
