@@ -16,7 +16,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const treasury = process.env.SOLANA_TREASURY_ADDRESS, mint = process.env.SOLANA_USDC_MINT;
   if (!treasury || !mint) return NextResponse.json({ error: "Solana checkout is not configured on this deployment" }, { status: 503 });
   try {
-    const { transaction, lastValidBlockHeight } = await buildUsdcTransfer(parsed.data.wallet, treasury, mint, order.totalMinor * 10_000);
+    const { transaction, lastValidBlockHeight } = await buildUsdcTransfer(parsed.data.wallet, treasury, mint, order.totalMinor * 10_000, order.reference);
     return NextResponse.json({ transaction: transaction.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"), lastValidBlockHeight });
   } catch { return NextResponse.json({ error: "Could not prepare the Solana payment. Check your wallet and try again." }, { status: 400 }); }
 }
