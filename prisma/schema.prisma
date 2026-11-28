@@ -153,3 +153,13 @@ model AuditLog {
   createdAt  DateTime @default(now())
   @@index([entityType, entityId, createdAt])
 }
+
+model WalletChallenge {
+  id        String   @id @default(cuid())
+  address   String
+  message   String
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([address, expiresAt])
+}
