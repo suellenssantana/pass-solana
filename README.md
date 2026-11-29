@@ -4,7 +4,12 @@
 
 ## Current implementation
 
-- Event discovery from the database, with search and category filters.
+- Event discovery with search and category filters, including a read-only
+  curated catalog when the database is not configured.
+- An interactive resale demo: after wallet-signature authentication, users can
+  simulate purchases, list a demo pass at a fixed price, cancel that listing,
+  and simulate purchase by another wallet in the same browser. Demo state is
+  browser-local; no payment, asset transfer, or admission credential is created.
 - Wallet connection through Solana wallet adapters.
 - Wallet-signature challenge and session-cookie authentication.
 - Ticket-order reservation with inventory checks.
@@ -12,9 +17,24 @@
 - On-chain purchase that transfers USDC and mints a Metaplex Core asset atomically, followed by server verification and database reconciliation.
 - Stripe Checkout and webhook code paths (require Stripe configuration and end-to-end validation).
 - Pass records stored in PostgreSQL, with short-lived signed QR codes and atomic check-in.
+- Fixed-price resale instructions in the Anchor program, with database-backed
+  listing and ownership reconciliation in the web app.
 - An Anchor program that atomically transfers Devnet USDC and creates a Metaplex Core ticket asset, plus one-time on-chain redemption that freezes the asset.
 
-**Important limitations:** on-chain event creation, checkout, and check-in are implemented in code but have not yet been exercised against a deployed Devnet program. Camera scanning is implemented but has not been validated on physical devices. There is no organizer/staff RBAC, email login, public deployment, or on-chain refund/resale flow. Stripe orders are not linked to wallet-owned passes, and free RSVP is not implemented. Do not use this MVP for real ticket sales or event access.
+**Important limitations:** on-chain event creation, checkout, check-in, and fixed-price resale are implemented in code but have not yet been exercised against a deployed Devnet program or independently reviewed. The demo resale flow is browser-local and can only be shared between wallets using the same browser; it is not a real marketplace. Demo QR codes are not signed for check-in and do not grant admission. Camera scanning is implemented but has not been validated on physical devices. There is no organizer/staff RBAC or email login. Stripe orders are not linked to wallet-owned passes, and free RSVP is not implemented. Curated third-party listings are discovery-only and do not represent PASS ticket inventory or valid admission. Do not use this MVP for real ticket sales or event access.
+
+### Try the simulated resale flow
+
+1. Connect a wallet and open a sample listing in the marketplace.
+2. Select **Enter demo mode** in My Passes or sign the demo message during checkout. The signature is verified in the browser; no backend session, transaction signing, or funds are required.
+3. The sample pass appears in **My Passes**, which is scoped to the signed-in wallet.
+4. Set a demo resale price and list the pass. It appears in the browser-only demo resale section.
+5. To simulate a third-party purchase, connect and sign in with a different wallet in the same browser, then buy the demo listing.
+
+Every step is labeled as a demo. This flow uses browser storage for simulated
+passes and listings; it does not create a server session, call payment providers,
+or write a ticket to Solana. Real on-chain resale is a separate Devnet-only code
+path and requires program deployment and end-to-end testing.
 
 ## Requirements
 
@@ -77,6 +97,7 @@ CI runs the web typecheck/build and the Anchor program's Rust unit tests. The pr
 ## Product and architecture
 
 See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Security baseline](docs/SECURITY.md), and the [Vercel + Neon deployment guide](docs/DEPLOYMENT.md).
+See [Event curation and official sources](docs/EVENT-CURATION.md) for listing provenance and ticketing boundaries.
 
 ## License
 

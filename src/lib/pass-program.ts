@@ -14,9 +14,15 @@ export const PASS_PROGRAM_ID = configuredProgramId
 const CREATE_EVENT_DISCRIMINATOR = Uint8Array.from([49, 219, 29, 203, 22, 98, 100, 87]);
 const BUY_TICKET_DISCRIMINATOR = Uint8Array.from([11, 24, 17, 193, 168, 116, 164, 169]);
 const REDEEM_TICKET_DISCRIMINATOR = Uint8Array.from([129, 120, 104, 224, 155, 25, 22, 192]);
+const LIST_TICKET_DISCRIMINATOR = Uint8Array.from([11, 213, 240, 45, 246, 35, 44, 162]);
+const BUY_RESALE_DISCRIMINATOR = Uint8Array.from([71, 230, 159, 123, 90, 231, 111, 104]);
+const CANCEL_LISTING_DISCRIMINATOR = Uint8Array.from([41, 183, 50, 232, 230, 233, 157, 70]);
 const EVENT_ACCOUNT_DISCRIMINATOR = Uint8Array.from([85, 63, 74, 243, 198, 192, 138, 0]);
 const EVENT_SEED = new TextEncoder().encode("event");
 const TICKET_SEED = new TextEncoder().encode("ticket");
+const LISTING_SEED = new TextEncoder().encode("resale");
+const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const CORE_PROGRAM_ID = new PublicKey("CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d");
 
 function concatBytes(...values: Uint8Array[]) {
   const result = new Uint8Array(values.reduce((length, value) => length + value.length, 0));
@@ -66,6 +72,89 @@ export function ticketPda(event: PublicKey, asset: PublicKey) {
     [TICKET_SEED, event.toBytes(), asset.toBytes()],
     PASS_PROGRAM_ID,
   )[0];
+}
+
+export function resaleListingPda(asset: PublicKey) {
+  if (!PASS_PROGRAM_ID) throw new Error("PASS_PROGRAM_ID is not configured");
+  return PublicKey.findProgramAddressSync(
+    [LISTING_SEED, asset.toBytes()],
+    PASS_PROGRAM_ID,
+  )[0];
+}
+
+export function listTicketInstruction(input: {
+  seller: PublicKey;
+  event: PublicKey;
+  asset: PublicKey;
+  priceUsdc: bigint;
+}) {
+  if (!PASS_PROGRAM_ID) throw new Error("PASS_PROGRAM_ID is not configured");
+  const listing = resaleListingPda(input.asset);
+  return new TransactionInstruction({
+    programId: PASS_PROGRAM_ID,
+    keys: [
+      { pubkey: input.seller, isSigner: true, isWritable: true },
+      { pubkey: input.event, isSigner: false, isWritable: false },
+      { pubkey: ticketPda(input.event, input.asset), isSigner: false, isWritable: false },
+      { pubkey: listing, isSigner: false, isWritable: true },
+      { pubkey: input.asset, isSigner: false, isWritable: true },
+      { pubkey: CORE_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from(concatBytes(LIST_TICKET_DISCRIMINATOR, encodeU64(input.priceUsdc))),
+  });
+}
+
+export function buyResaleInstruction(input: {
+  buyer: PublicKey;
+  seller: PublicKey;
+  event: PublicKey;
+  asset: PublicKey;
+  buyerTokenAccount: PublicKey;
+  sellerTokenAccount: PublicKey;
+}) {
+  if (!PASS_PROGRAM_ID) throw new Error("PASS_PROGRAM_ID is not configured");
+  const listing = resaleListingPda(input.asset);
+  return new TransactionInstruction({
+    programId: PASS_PROGRAM_ID,
+    keys: [
+      { pubkey: input.buyer, isSigner: true, isWritable: true },
+      { pubkey: input.seller, isSigner: false, isWritable: true },
+      { pubkey: input.event, isSigner: false, isWritable: false },
+      { pubkey: ticketPda(input.event, input.asset), isSigner: false, isWritable: false },
+      { pubkey: listing, isSigner: false, isWritable: true },
+      { pubkey: input.asset, isSigner: false, isWritable: true },
+      { pubkey: input.buyerTokenAccount, isSigner: false, isWritable: true },
+      { pubkey: input.sellerTokenAccount, isSigner: false, isWritable: true },
+      { pubkey: DEVNET_USDC_MINT, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: CORE_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from(BUY_RESALE_DISCRIMINATOR),
+  });
+}
+
+export function cancelListingInstruction(input: {
+  seller: PublicKey;
+  event: PublicKey;
+  asset: PublicKey;
+}) {
+  if (!PASS_PROGRAM_ID) throw new Error("PASS_PROGRAM_ID is not configured");
+  const listing = resaleListingPda(input.asset);
+  return new TransactionInstruction({
+    programId: PASS_PROGRAM_ID,
+    keys: [
+      { pubkey: input.seller, isSigner: true, isWritable: true },
+      { pubkey: input.event, isSigner: false, isWritable: false },
+      { pubkey: ticketPda(input.event, input.asset), isSigner: false, isWritable: false },
+      { pubkey: listing, isSigner: false, isWritable: true },
+      { pubkey: input.asset, isSigner: false, isWritable: true },
+      { pubkey: CORE_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from(CANCEL_LISTING_DISCRIMINATOR),
+  });
 }
 
 export function createEventInstruction(input: {
@@ -179,7 +268,10 @@ export function decodeEventConfig(data: Buffer) {
 }
 
 export const PASS_PROGRAM_DISCRIMINATORS = {
+  buyResale: BUY_RESALE_DISCRIMINATOR,
   buyTicket: BUY_TICKET_DISCRIMINATOR,
+  cancelListing: CANCEL_LISTING_DISCRIMINATOR,
   createEvent: CREATE_EVENT_DISCRIMINATOR,
+  listTicket: LIST_TICKET_DISCRIMINATOR,
   redeemTicket: REDEEM_TICKET_DISCRIMINATOR,
 };

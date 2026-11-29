@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 use mpl_core::{
-    instructions::{CreateV1CpiBuilder, UpdatePluginV1CpiBuilder},
+    instructions::{CreateV1CpiBuilder, TransferV1CpiBuilder, UpdatePluginV1CpiBuilder},
     types::{PermanentFreezeDelegate, Plugin, PluginAuthority, PluginAuthorityPair},
 };
 
@@ -9,6 +9,7 @@ declare_id!("7AkKRnBeB9Wb33ZTqmXnkeeze5gmbLRNPvoiuvyxwEyp");
 
 const EVENT_SEED: &[u8] = b"event";
 const TICKET_SEED: &[u8] = b"ticket";
+const LISTING_SEED: &[u8] = b"resale";
 const USDC_DECIMALS: u8 = 6;
 const MAX_EVENT_TITLE_BYTES: usize = 96;
 const MAX_METADATA_URI_BYTES: usize = 200;
@@ -156,6 +157,104 @@ pub mod pass_ticket {
         ticket.checked_in_by = ctx.accounts.organizer.key();
         Ok(())
     }
+
+    pub fn list_ticket(ctx: Context<ListTicket>, price_usdc: u64) -> Result<()> {
+        require!(price_usdc > 0, PassError::InvalidPrice);
+        require!(!ctx.accounts.ticket.checked_in, PassError::AlreadyRedeemed);
+
+        let seller_info = ctx.accounts.seller.to_account_info();
+        let asset_info = ctx.accounts.asset.to_account_info();
+        let listing_info = ctx.accounts.listing.to_account_info();
+        let system_program_info = ctx.accounts.system_program.to_account_info();
+        let core_program_info = ctx.accounts.mpl_core_program.to_account_info();
+
+        TransferV1CpiBuilder::new(&core_program_info)
+            .asset(&asset_info)
+            .payer(&seller_info)
+            .authority(Some(&seller_info))
+            .new_owner(&listing_info)
+            .system_program(Some(&system_program_info))
+            .invoke()?;
+
+        let listing = &mut ctx.accounts.listing;
+        listing.event = ctx.accounts.event.key();
+        listing.asset = ctx.accounts.asset.key();
+        listing.seller = ctx.accounts.seller.key();
+        listing.price_usdc = price_usdc;
+        listing.bump = ctx.bumps.listing;
+        Ok(())
+    }
+
+    pub fn buy_resale(ctx: Context<BuyResale>) -> Result<()> {
+        require!(ctx.accounts.listing.price_usdc > 0, PassError::InvalidPrice);
+        require!(!ctx.accounts.ticket.checked_in, PassError::AlreadyRedeemed);
+        require!(
+            ctx.accounts.buyer.key() != ctx.accounts.seller.key(),
+            PassError::SelfPurchase
+        );
+        require!(
+            ctx.accounts.buyer_token_account.owner == ctx.accounts.buyer.key(),
+            PassError::TokenAccountOwnerMismatch
+        );
+        require!(
+            ctx.accounts.seller_token_account.owner == ctx.accounts.seller.key(),
+            PassError::ResaleSellerMismatch
+        );
+
+        token::transfer_checked(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                TransferChecked {
+                    from: ctx.accounts.buyer_token_account.to_account_info(),
+                    mint: ctx.accounts.usdc_mint.to_account_info(),
+                    to: ctx.accounts.seller_token_account.to_account_info(),
+                    authority: ctx.accounts.buyer.to_account_info(),
+                },
+            ),
+            ctx.accounts.listing.price_usdc,
+            ctx.accounts.usdc_mint.decimals,
+        )?;
+
+        let asset_info = ctx.accounts.asset.to_account_info();
+        let buyer_info = ctx.accounts.buyer.to_account_info();
+        let listing_info = ctx.accounts.listing.to_account_info();
+        let system_program_info = ctx.accounts.system_program.to_account_info();
+        let core_program_info = ctx.accounts.mpl_core_program.to_account_info();
+        let asset_key = ctx.accounts.listing.asset;
+        let bump = [ctx.accounts.listing.bump];
+        let listing_seeds: &[&[u8]] = &[LISTING_SEED, asset_key.as_ref(), &bump];
+
+        TransferV1CpiBuilder::new(&core_program_info)
+            .asset(&asset_info)
+            .payer(&buyer_info)
+            .authority(Some(&listing_info))
+            .new_owner(&buyer_info)
+            .system_program(Some(&system_program_info))
+            .invoke_signed(&[listing_seeds])?;
+        Ok(())
+    }
+
+    pub fn cancel_listing(ctx: Context<CancelListing>) -> Result<()> {
+        require!(!ctx.accounts.ticket.checked_in, PassError::AlreadyRedeemed);
+
+        let seller_info = ctx.accounts.seller.to_account_info();
+        let asset_info = ctx.accounts.asset.to_account_info();
+        let listing_info = ctx.accounts.listing.to_account_info();
+        let system_program_info = ctx.accounts.system_program.to_account_info();
+        let core_program_info = ctx.accounts.mpl_core_program.to_account_info();
+        let asset_key = ctx.accounts.listing.asset;
+        let bump = [ctx.accounts.listing.bump];
+        let listing_seeds: &[&[u8]] = &[LISTING_SEED, asset_key.as_ref(), &bump];
+
+        TransferV1CpiBuilder::new(&core_program_info)
+            .asset(&asset_info)
+            .payer(&seller_info)
+            .authority(Some(&listing_info))
+            .new_owner(&seller_info)
+            .system_program(Some(&system_program_info))
+            .invoke_signed(&[listing_seeds])?;
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -243,6 +342,127 @@ pub struct RedeemTicket<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct ListTicket<'info> {
+    #[account(mut)]
+    pub seller: Signer<'info>,
+    #[account(
+        seeds = [EVENT_SEED, event.organizer.as_ref(), event.event_id.as_ref()],
+        bump = event.bump
+    )]
+    pub event: Account<'info, EventConfig>,
+    #[account(
+        seeds = [TICKET_SEED, event.key().as_ref(), asset.key().as_ref()],
+        bump = ticket.bump,
+        has_one = event,
+        has_one = asset
+    )]
+    pub ticket: Account<'info, TicketRecord>,
+    #[account(
+        init,
+        payer = seller,
+        space = 8 + ResaleListing::INIT_SPACE,
+        seeds = [LISTING_SEED, asset.key().as_ref()],
+        bump
+    )]
+    pub listing: Account<'info, ResaleListing>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(mut, owner = mpl_core::ID)]
+    pub asset: UncheckedAccount<'info>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(address = mpl_core::ID)]
+    pub mpl_core_program: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct BuyResale<'info> {
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    /// CHECK: The listing binds this account as the USDC recipient.
+    #[account(mut, address = listing.seller)]
+    pub seller: UncheckedAccount<'info>,
+    #[account(
+        seeds = [EVENT_SEED, event.organizer.as_ref(), event.event_id.as_ref()],
+        bump = event.bump
+    )]
+    pub event: Account<'info, EventConfig>,
+    #[account(
+        seeds = [TICKET_SEED, event.key().as_ref(), asset.key().as_ref()],
+        bump = ticket.bump,
+        has_one = event,
+        has_one = asset
+    )]
+    pub ticket: Account<'info, TicketRecord>,
+    #[account(
+        mut,
+        close = seller,
+        seeds = [LISTING_SEED, asset.key().as_ref()],
+        bump = listing.bump,
+        has_one = event,
+        has_one = asset,
+        has_one = seller
+    )]
+    pub listing: Account<'info, ResaleListing>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(mut, owner = mpl_core::ID)]
+    pub asset: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        constraint = buyer_token_account.owner == buyer.key(),
+        constraint = buyer_token_account.mint == event.usdc_mint
+    )]
+    pub buyer_token_account: Account<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = seller_token_account.owner == seller.key(),
+        constraint = seller_token_account.mint == event.usdc_mint
+    )]
+    pub seller_token_account: Account<'info, TokenAccount>,
+    #[account(address = event.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(address = mpl_core::ID)]
+    pub mpl_core_program: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CancelListing<'info> {
+    #[account(mut, address = listing.seller)]
+    pub seller: Signer<'info>,
+    #[account(
+        seeds = [EVENT_SEED, event.organizer.as_ref(), event.event_id.as_ref()],
+        bump = event.bump
+    )]
+    pub event: Account<'info, EventConfig>,
+    #[account(
+        seeds = [TICKET_SEED, event.key().as_ref(), asset.key().as_ref()],
+        bump = ticket.bump,
+        has_one = event,
+        has_one = asset
+    )]
+    pub ticket: Account<'info, TicketRecord>,
+    #[account(
+        mut,
+        close = seller,
+        seeds = [LISTING_SEED, asset.key().as_ref()],
+        bump = listing.bump,
+        has_one = event,
+        has_one = asset,
+        has_one = seller
+    )]
+    pub listing: Account<'info, ResaleListing>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(mut, owner = mpl_core::ID)]
+    pub asset: UncheckedAccount<'info>,
+    /// CHECK: The account address is constrained to the Metaplex Core program ID.
+    #[account(address = mpl_core::ID)]
+    pub mpl_core_program: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct EventConfig {
@@ -272,6 +492,16 @@ pub struct TicketRecord {
     pub bump: u8,
 }
 
+#[account]
+#[derive(InitSpace)]
+pub struct ResaleListing {
+    pub event: Pubkey,
+    pub asset: Pubkey,
+    pub seller: Pubkey,
+    pub price_usdc: u64,
+    pub bump: u8,
+}
+
 #[error_code]
 pub enum PassError {
     #[msg("Event ID cannot be all zeroes.")]
@@ -298,6 +528,10 @@ pub enum PassError {
     CounterOverflow,
     #[msg("This ticket has already been checked in.")]
     AlreadyRedeemed,
+    #[msg("A wallet cannot buy its own listing.")]
+    SelfPurchase,
+    #[msg("The seller token account is not owned by the listing seller.")]
+    ResaleSellerMismatch,
 }
 
 fn validate_event_input(
