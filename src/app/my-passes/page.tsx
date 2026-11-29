@@ -6,6 +6,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import QRCode from "qrcode";
 import { ArrowLeft, Ticket } from "lucide-react";
+import { createDemoQrPayload, readDemoPasses, type DemoPass } from "@/lib/demo-marketplace";
+import "../demo-wallet.css";
 
 type PassItem = {
   id: string;
@@ -32,6 +34,57 @@ export default function MyPassesPage() {
   const [loading, setLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [generatingQr, setGeneratingQr] = useState<string | null>(null);
+  const [demoPasses, setDemoPasses] = useState<DemoPass[]>([]);
+  const [demoQr, setDemoQr] = useState<Record<string, { image: string; expiresAt: number }>>({});
+  const [demoWalletError, setDemoWalletError] = useState("");
+  const [demoPurchaseMessage, setDemoPurchaseMessage] = useState("");
+  const [clock, setClock] = useState(Date.now());
+
+  useEffect(() => {
+    try {
+      const savedDemoPasses = readDemoPasses();
+      setDemoPasses(savedDemoPasses);
+      const purchaseId = new URLSearchParams(window.location.search).get("demoPurchase");
+      if (purchaseId && savedDemoPasses.some(pass => pass.passId === purchaseId)) {
+        setDemoPurchaseMessage("Demo purchase complete. Your simulated pass is now in this browser's demo wallet.");
+      }
+    } catch (cause) {
+      setDemoWalletError(cause instanceof Error ? cause.message : "Could not load the demo wallet.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (demoPasses.length === 0) {
+      setDemoQr({});
+      return;
+    }
+    let cancelled = false;
+    let generating = false;
+    async function refreshDemoQrs() {
+      if (generating) return;
+      generating = true;
+      try {
+        const entries = await Promise.all(demoPasses.map(async pass => {
+          const expiresAt = Date.now() + 45_000;
+          const image = await QRCode.toDataURL(createDemoQrPayload(pass.passId, expiresAt), { width: 280, margin: 2 });
+          return [pass.passId, { image, expiresAt }] as const;
+        }));
+        if (!cancelled) setDemoQr(Object.fromEntries(entries));
+      } catch (cause) {
+        if (!cancelled) setDemoWalletError(cause instanceof Error ? cause.message : "Could not generate the demo QR.");
+      } finally {
+        generating = false;
+      }
+    }
+    void refreshDemoQrs();
+    const refreshTimer = window.setInterval(() => void refreshDemoQrs(), 45_000);
+    const clockTimer = window.setInterval(() => setClock(Date.now()), 1_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+      window.clearInterval(clockTimer);
+    };
+  }, [demoPasses]);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,6 +191,46 @@ export default function MyPassesPage() {
         <div className="eyebrow">YOUR EXPERIENCES</div>
         <h1>My <em>Passes.</em></h1>
         <p className="workspace-lead">Your tickets, ready when you are. QR codes refresh and expire after 45 seconds.</p>
+        {(demoPasses.length > 0 || demoWalletError || demoPurchaseMessage) && (
+          <section className="demo-wallet">
+            <div className="demo-wallet-heading">
+              <div>
+                <span className="demo-wallet-badge">DEMO WALLET · THIS BROWSER</span>
+                <h2>Your resale <em>preview.</em></h2>
+                <p>These passes and rotating QR codes are simulated. They are not on-chain assets and do not grant event admission.</p>
+              </div>
+              <span className="demo-wallet-mode">PREVIEW ONLY</span>
+            </div>
+            {demoPurchaseMessage && <p className="demo-purchase-success" role="status">{demoPurchaseMessage}</p>}
+            {demoWalletError && <p className="notice" role="alert">{demoWalletError}</p>}
+            <div className="demo-pass-list">
+              {demoPasses.map(pass => {
+                const qr = demoQr[pass.passId];
+                const secondsLeft = qr ? Math.max(0, Math.ceil((qr.expiresAt - clock) / 1000)) : 0;
+                return (
+                  <article className="demo-pass-card" key={pass.passId}>
+                    <img src={pass.imageUrl} alt="" />
+                    <div className="demo-pass-info">
+                      <small>{pass.category} · SIMULATED RESALE</small>
+                      <h3>{pass.title}</h3>
+                      <p>{pass.location} · {pass.section}</p>
+                      <p>Sample seller: {pass.seller}</p>
+                      <span className="demo-pass-status">DEMO PURCHASE · {new Date(pass.purchasedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span>
+                      <div className="demo-pass-qr">
+                        {qr && <img src={qr.image} alt="Simulated rotating QR preview, not valid for admission" />}
+                        <div>
+                          <b>{qr ? `Refreshes in ${secondsLeft}s` : "Preparing demo QR…"}</b>
+                          <small>Changes every 45 seconds · preview only</small>
+                          <small>Demo price: ${(pass.priceMinor / 100).toFixed(2)} · no payment collected</small>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
         {!connected && <div className="empty-panel">Connect the wallet you used at checkout to view your passes.</div>}
         {connected && !authenticatedWallet && (
           <div className="empty-panel">

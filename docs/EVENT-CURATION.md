@@ -21,3 +21,13 @@ does not display invented prices or accept PASS orders for these listings.
 
 Card artwork uses generic Unsplash photography and is not presented as
 photography of the named event.
+
+## Interactive resale preview
+
+The homepage also includes sample NFL, NBA, tennis, and Shakira resale cards to
+demonstrate the intended fan-to-fan marketplace journey. Listing dates, ticket
+areas, seller profiles, prices, purchases, and the resulting QR previews are
+fictional browser-only content. The demo does not contact a payment provider,
+create a database order or Solana asset, or grant admission. Its rotating QR
+payload is deliberately separate from signed PASS entry credentials and is not
+accepted by check-in.
