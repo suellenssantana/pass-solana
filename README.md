@@ -76,7 +76,7 @@ CI runs the web typecheck/build and the Anchor program's Rust unit tests. The pr
 
 ## Product and architecture
 
-See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), and [Security baseline](docs/SECURITY.md).
+See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Security baseline](docs/SECURITY.md), and the [Vercel + Neon deployment guide](docs/DEPLOYMENT.md).
 
 ## License
 
