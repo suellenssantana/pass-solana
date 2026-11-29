@@ -22,9 +22,16 @@ enum PaymentRail {
 
 enum PassStatus {
   ACTIVE
+  LISTED
   CHECKED_IN
   VOID
   TRANSFERRED
+}
+
+enum ResaleStatus {
+  ACTIVE
+  SOLD
+  CANCELLED
 }
 
 enum EventStatus {
@@ -87,6 +94,7 @@ model Event {
   organizer   Organizer   @relation(fields: [organizerId], references: [id])
   orders      Order[]
   passes      Pass[]
+  resaleListings ResaleListing[]
   @@index([status, startsAt])
 }
 
@@ -143,9 +151,32 @@ model Pass {
   orderId        String
   eventId        String
   userId         String?
+  resaleListings ResaleListing[]
   order          Order      @relation(fields: [orderId], references: [id])
   event          Event      @relation(fields: [eventId], references: [id])
   user           User?      @relation(fields: [userId], references: [id])
+  @@index([eventId, status])
+}
+
+model ResaleListing {
+  id                String       @id @default(cuid())
+  passId            String       @unique
+  assetAddress      String       @unique
+  eventId           String
+  sellerWallet      String
+  buyerWallet       String?
+  priceMinor        Int
+  status            ResaleStatus @default(ACTIVE)
+  listSignature     String       @unique
+  purchaseSignature String?      @unique
+  cancelSignature   String?      @unique
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  soldAt            DateTime?
+  pass              Pass         @relation(fields: [passId], references: [id])
+  event             Event        @relation(fields: [eventId], references: [id])
+
+  @@index([status, createdAt])
   @@index([eventId, status])
 }
 

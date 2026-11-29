@@ -1,5 +1,9 @@
+import { PublicKey } from "@solana/web3.js";
+import nacl from "tweetnacl";
+
 export type DemoListing = {
   id: string;
+  demoPassId?: string;
   title: string;
   category: "NFL" | "NBA" | "Tennis" | "Music";
   location: string;
@@ -14,6 +18,8 @@ export type DemoListing = {
 export type DemoPass = DemoListing & {
   passId: string;
   purchasedAt: string;
+  ownerWallet: string;
+  resalePriceMinor: number | null;
 };
 
 export const demoListings: DemoListing[] = [
@@ -67,9 +73,60 @@ export const demoListings: DemoListing[] = [
   },
 ];
 
-const storageKey = "pass-demo-wallet-v1";
+const storageKey = "pass-demo-wallet-v2";
+const demoSessionKey = "pass-demo-session-v1";
 
-export function readDemoPasses(): DemoPass[] {
+export async function authenticateDemoWallet(
+  walletAddress: string,
+  signMessage: (message: Uint8Array) => Promise<Uint8Array>,
+): Promise<void> {
+  const nonceBytes = window.crypto.getRandomValues(new Uint8Array(24));
+  const nonce = Array.from(nonceBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const message = new TextEncoder().encode([
+    "Sign in to the PASS browser demo",
+    `Wallet: ${walletAddress}`,
+    `Nonce: ${nonce}`,
+  ].join("\n"));
+  const signature = await signMessage(message);
+  let publicKey: PublicKey;
+  try {
+    publicKey = new PublicKey(walletAddress);
+  } catch {
+    throw new Error("The connected wallet address is invalid.");
+  }
+  if (!nacl.sign.detached.verify(message, signature, publicKey.toBytes())) {
+    throw new Error("The demo wallet signature is invalid.");
+  }
+  window.sessionStorage.setItem(demoSessionKey, JSON.stringify({
+    walletAddress,
+    expiresAt: Date.now() + 30 * 60 * 1000,
+  }));
+}
+
+export function hasDemoWalletSession(walletAddress: string): boolean {
+  const stored = window.sessionStorage.getItem(demoSessionKey);
+  if (!stored) return false;
+  try {
+    const session: unknown = JSON.parse(stored);
+    if (session && typeof session === "object"
+      && "walletAddress" in session
+      && session.walletAddress === walletAddress
+      && "expiresAt" in session
+      && typeof session.expiresAt === "number"
+      && session.expiresAt > Date.now()) return true;
+  } catch {
+    window.sessionStorage.removeItem(demoSessionKey);
+    return false;
+  }
+  window.sessionStorage.removeItem(demoSessionKey);
+  return false;
+}
+
+export function clearDemoWalletSession(): void {
+  window.sessionStorage.removeItem(demoSessionKey);
+}
+
+function readAllDemoPasses(): DemoPass[] {
   const stored = window.localStorage.getItem(storageKey);
   if (!stored) return [];
 
@@ -80,15 +137,63 @@ export function readDemoPasses(): DemoPass[] {
   return parsed;
 }
 
-export function createDemoPass(listing: DemoListing): DemoPass {
+function saveDemoPasses(passes: DemoPass[]) {
+  window.localStorage.setItem(storageKey, JSON.stringify(passes));
+}
+
+export function readDemoPasses(ownerWallet: string): DemoPass[] {
+  return readAllDemoPasses().filter(pass => pass.ownerWallet === ownerWallet);
+}
+
+export function readDemoListings(): DemoPass[] {
+  return readAllDemoPasses().filter(pass => pass.resalePriceMinor !== null);
+}
+
+export function createDemoPass(listing: DemoListing, ownerWallet: string): DemoPass {
   const pass: DemoPass = {
     ...listing,
     passId: window.crypto.randomUUID(),
     purchasedAt: new Date().toISOString(),
+    ownerWallet,
+    resalePriceMinor: null,
   };
-  const passes = readDemoPasses();
-  window.localStorage.setItem(storageKey, JSON.stringify([pass, ...passes]));
+  saveDemoPasses([pass, ...readAllDemoPasses()]);
   return pass;
+}
+
+export function listDemoPass(passId: string, ownerWallet: string, priceMinor: number): void {
+  if (!Number.isSafeInteger(priceMinor) || priceMinor <= 0) throw new Error("Enter a demo listing price greater than zero.");
+  updateDemoPass(passId, ownerWallet, pass => {
+    if (pass.resalePriceMinor !== null) throw new Error("This demo pass is already listed.");
+    return { ...pass, resalePriceMinor: priceMinor };
+  });
+}
+
+export function cancelDemoListing(passId: string, ownerWallet: string): void {
+  updateDemoPass(passId, ownerWallet, pass => {
+    if (pass.resalePriceMinor === null) throw new Error("This demo pass is not listed.");
+    return { ...pass, resalePriceMinor: null };
+  });
+}
+
+export function buyDemoPass(passId: string, buyerWallet: string): void {
+  const listing = readAllDemoPasses().find(pass => pass.passId === passId);
+  if (!listing || listing.resalePriceMinor === null) throw new Error("This demo listing is no longer available.");
+  if (listing.ownerWallet === buyerWallet) throw new Error("You cannot buy your own demo listing.");
+  updateDemoPass(passId, listing.ownerWallet, pass => ({
+    ...pass,
+    ownerWallet: buyerWallet,
+    purchasedAt: new Date().toISOString(),
+    resalePriceMinor: null,
+  }));
+}
+
+function updateDemoPass(passId: string, ownerWallet: string, update: (pass: DemoPass) => DemoPass): void {
+  const passes = readAllDemoPasses();
+  const index = passes.findIndex(pass => pass.passId === passId && pass.ownerWallet === ownerWallet);
+  if (index < 0) throw new Error("Demo pass not found for this wallet.");
+  passes[index] = update(passes[index]);
+  saveDemoPasses(passes);
 }
 
 export function createDemoQrPayload(passId: string, expiresAt: number): string {
@@ -111,5 +216,7 @@ function isDemoPass(value: unknown): value is DemoPass {
     && typeof pass.section === "string"
     && typeof pass.seller === "string"
     && typeof pass.priceMinor === "number"
-    && typeof pass.imageUrl === "string";
+    && typeof pass.imageUrl === "string"
+    && typeof pass.ownerWallet === "string"
+    && (pass.resalePriceMinor === null || typeof pass.resalePriceMinor === "number");
 }
