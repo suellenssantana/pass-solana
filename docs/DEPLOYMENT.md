@@ -68,9 +68,11 @@ secret manager; do not commit a production `.env` file or print the connection
 string in logs. The Vercel runtime should continue using the pooled connection
 string.
 
-Do not run `prisma migrate dev` against production. The seed contains demo
-events and is not required for schema setup; seeded events are not on-chain
-events and cannot be purchased with the Devnet contract flow.
+Do not run `prisma migrate dev` against production. The seed contains curated
+third-party event listings and is not required for schema setup. These listings
+are for discovery only: they are not affiliated with PASS, do not confer event
+admission, and cannot be purchased through PASS. Use the organizer's official
+site for ticket availability and valid admission.
 
 ## 5. Deploy and smoke-test
 
@@ -78,7 +80,8 @@ After the production environment is configured and migrations have succeeded,
 deploy the `main` branch through Vercel. Verify:
 
 - The home page loads over HTTPS.
-- `/api/events` returns the expected database-backed event list.
+- `/api/events` returns the database-backed event list when configured, or the
+  read-only curated catalog when `DATABASE_URL` is unset.
 - `/api/chain/config` reports that chain checkout is not configured while the
   contract variables are unset; this is expected until the Devnet program is
   deployed.

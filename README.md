@@ -4,7 +4,8 @@
 
 ## Current implementation
 
-- Event discovery from the database, with search and category filters.
+- Event discovery with search and category filters, including a read-only
+  curated catalog when the database is not configured.
 - Wallet connection through Solana wallet adapters.
 - Wallet-signature challenge and session-cookie authentication.
 - Ticket-order reservation with inventory checks.
@@ -14,7 +15,7 @@
 - Pass records stored in PostgreSQL, with short-lived signed QR codes and atomic check-in.
 - An Anchor program that atomically transfers Devnet USDC and creates a Metaplex Core ticket asset, plus one-time on-chain redemption that freezes the asset.
 
-**Important limitations:** on-chain event creation, checkout, and check-in are implemented in code but have not yet been exercised against a deployed Devnet program. Camera scanning is implemented but has not been validated on physical devices. There is no organizer/staff RBAC, email login, public deployment, or on-chain refund/resale flow. Stripe orders are not linked to wallet-owned passes, and free RSVP is not implemented. Do not use this MVP for real ticket sales or event access.
+**Important limitations:** on-chain event creation, checkout, and check-in are implemented in code but have not yet been exercised against a deployed Devnet program. Camera scanning is implemented but has not been validated on physical devices. There is no organizer/staff RBAC, email login, or on-chain refund/resale flow. Stripe orders are not linked to wallet-owned passes, and free RSVP is not implemented. Curated third-party listings are discovery-only and do not represent PASS ticket inventory or valid admission. Do not use this MVP for real ticket sales or event access.
 
 ## Requirements
 
@@ -77,6 +78,7 @@ CI runs the web typecheck/build and the Anchor program's Rust unit tests. The pr
 ## Product and architecture
 
 See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Security baseline](docs/SECURITY.md), and the [Vercel + Neon deployment guide](docs/DEPLOYMENT.md).
+See [Event curation and official sources](docs/EVENT-CURATION.md) for listing provenance and ticketing boundaries.
 
 ## License
 

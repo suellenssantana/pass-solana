@@ -72,7 +72,9 @@ model Event {
   country     String
   venue       String?
   startsAt    DateTime
+  dateLabel   String?
   imageUrl    String
+  officialUrl String?
   currency    String      @default("USD")
   priceMinor  Int
   capacity    Int

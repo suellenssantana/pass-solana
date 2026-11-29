@@ -17,6 +17,7 @@ export async function POST(request: NextRequest) {
   }
   const event = await prisma.event.findFirst({ where: { id: input.eventId, status: "PUBLISHED" } });
   if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  if (event.officialUrl) return NextResponse.json({ error: "This event is listed for discovery only. Use its official event page for tickets." }, { status: 409 });
   if (input.paymentRail === "SOLANA_USDC" && !input.buyerWallet) return NextResponse.json({ error: "Connect a Solana wallet first" }, { status: 400 });
   if (input.paymentRail === "SOLANA_USDC" && (!event.chainEventId || input.quantity !== 1)) return NextResponse.json({ error: "On-chain checkout requires a published PASS event and one ticket per transaction" }, { status: 409 });
   if (input.paymentRail === "STRIPE" && !input.buyerEmail) return NextResponse.json({ error: "Email is required for card checkout" }, { status: 400 });

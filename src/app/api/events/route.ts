@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 import { decodeEventConfig, eventPda, DEVNET_USDC_MINT, PASS_PROGRAM_ID } from "@/lib/pass-program";
 import { connection } from "@/lib/solana";
+import { getCuratedEventListings } from "@/lib/curated-events";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,11 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-  const events = await prisma.event.findMany({ where: { status: "PUBLISHED", startsAt: { gte: new Date(Date.now() - 86400000) } }, orderBy: { startsAt: "asc" }, select: { id: true, slug: true, title: true, description: true, category: true, city: true, country: true, venue: true, startsAt: true, imageUrl: true, currency: true, priceMinor: true, capacity: true, sold: true, chainEventId: true, organizer: { select: { wallet: true } } } });
-  return NextResponse.json({ events });
+  if (!process.env.DATABASE_URL) {
+    return NextResponse.json({ events: getCuratedEventListings(), catalogMode: "curated" });
+  }
+  const events = await prisma.event.findMany({ where: { status: "PUBLISHED", startsAt: { gte: new Date(Date.now() - 86400000) } }, orderBy: { startsAt: "asc" }, select: { id: true, slug: true, title: true, description: true, category: true, city: true, country: true, venue: true, startsAt: true, dateLabel: true, imageUrl: true, officialUrl: true, currency: true, priceMinor: true, capacity: true, sold: true, chainEventId: true, organizer: { select: { wallet: true } } } });
+  return NextResponse.json({ events, catalogMode: "database" });
 }
 
 export async function POST(request: NextRequest) {
