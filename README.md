@@ -1,60 +1,83 @@
-# Pass
+# PASS
 
-**Your world. One Pass away.** A global event discovery and ticketing experience designed around verifiable, portable digital passes on Solana.
+**Your world. One Pass away.** PASS is an event discovery and ticketing MVP using Next.js, PostgreSQL, Prisma and Solana Devnet.
 
-> Dev3Pack hackathon build · November 2026 · Early MVP scaffold
+## Current implementation
 
-## Product
-Pass brings event discovery, ticket ownership and entry verification into one experience. Attendees can discover events around the world, choose crypto or familiar payment rails, and carry verifiable passes. Organizers can publish events, manage inventory and validate entry.
+- Event discovery from the database, with search and category filters.
+- Wallet connection through Solana wallet adapters.
+- Wallet-signature challenge and session-cookie authentication.
+- Ticket-order reservation with inventory checks.
+- Wallet-signature-protected event publishing that initializes fixed event configuration on Solana Devnet.
+- On-chain purchase that transfers USDC and mints a Metaplex Core asset atomically, followed by server verification and database reconciliation.
+- Stripe Checkout and webhook code paths (require Stripe configuration and end-to-end validation).
+- Pass records stored in PostgreSQL, with short-lived signed QR codes and atomic check-in.
+- An Anchor program that atomically transfers Devnet USDC and creates a Metaplex Core ticket asset, plus one-time on-chain redemption that freezes the asset.
 
-### Product decisions
-- **Market:** global
-- **Payments:** both crypto (Solana/USDC) and fiat/card
-- **Identity:** both wallet-native and optional email/social
-- **Experience:** consumer discovery and organizer/check-in utilities
+**Important limitations:** on-chain event creation, checkout, and check-in are implemented in code but have not yet been exercised against a deployed Devnet program. Camera scanning is implemented but has not been validated on physical devices. There is no organizer/staff RBAC, email login, public deployment, or on-chain refund/resale flow. Stripe orders are not linked to wallet-owned passes, and free RSVP is not implemented. Do not use this MVP for real ticket sales or event access.
 
-See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md) and [Security baseline](docs/SECURITY.md).
+## Requirements
 
-## Current MVP
-- Responsive event discovery landing page
-- Search and category filters
-- Event detail modal and ticket CTA
-- Demo wallet/email identity entry points (clearly not connected to providers)
-- Organizer positioning and email waitlist interaction (client-side demo only)
-- Product, architecture and security documentation
+- Node.js 20+
+- PostgreSQL
+- A Solana wallet funded on Devnet for USDC checkout
+- Rust 1.89+ and Anchor CLI 1.2.2 to build the program
 
-**Important:** this is an interactive frontend scaffold, not yet an end-to-end ticketing system. No real wallet is connected, no payment is collected, no ticket is minted, and no check-in is verified. Demo events are illustrative. Do not use for real sales or entry.
-
-## Run locally
-Requirements: Node.js 20+
+## Local setup
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
+```
+
+Set `DATABASE_URL`, `SESSION_SECRET`, and `PASS_QR_SECRET` in `.env`. The two signing secrets must contain at least 32 characters. After deploying the Anchor program to Devnet, set its program address in both `PASS_PROGRAM_ID` and `NEXT_PUBLIC_PASS_PROGRAM_ID`, and configure the Devnet `SOLANA_TREASURY_ADDRESS`. The USDC mint is fixed to the Devnet mint in the program.
+
+Initialize the database and start the app:
+
+```bash
+npm run db:generate
+npm run db:deploy
+npm run db:seed
 npm run dev
 ```
 
-Production build:
+The app runs at `http://localhost:3000`. Set `APP_URL` to the canonical app origin; use a public HTTPS URL for shared Devnet event metadata and production. To enable card checkout, configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+
+Use `npm run db:migrate` during development to create migrations after schema changes. Apply committed migrations in deploy environments with `npm run db:deploy`.
+
+Build the on-chain program and run its unit tests:
+
+```bash
+anchor build
+cargo test -p pass_ticket
+cargo fmt --all -- --check
+```
+
+The generated program keypair under `target/deploy` is ignored by Git. Never commit it. The CLI currently has a mainnet RPC configured locally; explicitly select Devnet and confirm the deployment authority and funded wallet before any deployment command. Never deploy this prototype to mainnet.
+
+## Validation
 
 ```bash
 npm run typecheck
 npm run build
-npm run preview
 ```
 
-## Configuration
-See [.env.example](.env.example). Never commit secrets. The public Vite environment must contain public configuration only; provider secrets belong in a backend secret manager.
+CI runs the web typecheck/build and the Anchor program's Rust unit tests. The program does not yet have local-validator CPI integration tests.
 
-## Roadmap
-1. Domain model, API contracts, PostgreSQL schema and migrations.
-2. Solana Anchor program with event/ticket authority, issuance, transfer policy and replay-resistant redemption; test locally and on devnet.
-3. Wallet adapter integration and server-verified wallet signature challenges.
-4. USDC payment verification (mint, amount, destination, reference, finalized signature) and hosted fiat checkout with signed, idempotent webhooks.
-5. Organizer console, inventory reservation, staff scanner and atomic check-in.
-6. Integration/e2e tests, monitoring, threat review and deployment runbook.
+## Security notes
 
-## Security principles
-Never request seed phrases. Never issue a pass based only on client claims. Verify settlement server-side. Make payment webhooks idempotent. Enforce single-use redemption under concurrency. Complete an independent smart-contract review before mainnet.
+- Never request or store wallet seed phrases or private keys.
+- Wallet-owned passes and QR generation require a verified wallet-signature session.
+- QR credentials are short-lived and check-in redemption is atomic and single-use.
+- Solana payment confirmation requires a finalized `buy_ticket` instruction for the configured on-chain event, the expected buyer and ticket PDA, and a Metaplex Core asset owned by the Core program.
+- Organizer check-in requires a finalized `redeem_ticket` instruction signed by the event organizer; the web flow records the finalized signature to support safe confirmation retries.
+- The Anchor program fixes its payment mint to Devnet USDC and freezes redeemed Core assets; it is not deployed or independently reviewed.
+- PASS has not had an independent smart-contract or application security review. Do not use it on mainnet or for real payments.
+
+## Product and architecture
+
+See [Product Definition](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), and [Security baseline](docs/SECURITY.md).
 
 ## License
+
 Not yet selected. All rights reserved until a license is added.
