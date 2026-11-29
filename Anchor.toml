@@ -1,0 +1,20 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+pass_ticket = "7AkKRnBeB9Wb33ZTqmXnkeeze5gmbLRNPvoiuvyxwEyp"
+
+[programs.localnet]
+pass_ticket = "7AkKRnBeB9Wb33ZTqmXnkeeze5gmbLRNPvoiuvyxwEyp"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test -p pass_ticket"
+
+[hooks]

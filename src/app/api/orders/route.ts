@@ -1,14 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { PublicKey } from "@solana/web3.js";
 import { prisma } from "@/lib/prisma";
 const schema = z.object({ eventId: z.string().min(1), quantity: z.number().int().min(1).max(4), paymentRail: z.enum(["SOLANA_USDC", "STRIPE"]), buyerWallet: z.string().optional(), buyerEmail: z.email().optional() });
 export async function POST(request: NextRequest) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid order details", details: parsed.error.flatten() }, { status: 400 });
   const input = parsed.data;
+  if (input.paymentRail === "SOLANA_USDC") {
+    if (!input.buyerWallet) return NextResponse.json({ error: "Connect a Solana wallet first" }, { status: 400 });
+    try {
+      new PublicKey(input.buyerWallet);
+    } catch {
+      return NextResponse.json({ error: "Invalid Solana wallet address" }, { status: 400 });
+    }
+  }
   const event = await prisma.event.findFirst({ where: { id: input.eventId, status: "PUBLISHED" } });
   if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
   if (input.paymentRail === "SOLANA_USDC" && !input.buyerWallet) return NextResponse.json({ error: "Connect a Solana wallet first" }, { status: 400 });
+  if (input.paymentRail === "SOLANA_USDC" && (!event.chainEventId || input.quantity !== 1)) return NextResponse.json({ error: "On-chain checkout requires a published PASS event and one ticket per transaction" }, { status: 409 });
   if (input.paymentRail === "STRIPE" && !input.buyerEmail) return NextResponse.json({ error: "Email is required for card checkout" }, { status: 400 });
   const totalMinor = event.priceMinor * input.quantity;
   if (totalMinor <= 0) return NextResponse.json({ error: "Free ticket checkout is not enabled in this release" }, { status: 400 });

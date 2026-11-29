@@ -57,6 +57,7 @@ model Organizer {
   name      String
   slug      String   @unique
   email     String
+  wallet    String?  @unique
   createdAt DateTime @default(now())
   events    Event[]
 }
@@ -78,6 +79,7 @@ model Event {
   sold        Int         @default(0)
   reserved    Int         @default(0)
   status      EventStatus @default(PUBLISHED)
+  chainEventId String?    @unique
   organizerId String
   createdAt   DateTime    @default(now())
   organizer   Organizer   @relation(fields: [organizerId], references: [id])
@@ -132,7 +134,9 @@ model Pass {
   qrNonceHash    String?
   qrExpiresAt    DateTime?
   checkedInAt    DateTime?
+  checkInSignature String?  @unique
   chainSignature String?
+  chainAsset     String?    @unique
   createdAt      DateTime   @default(now())
   orderId        String
   eventId        String
